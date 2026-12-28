@@ -26,6 +26,7 @@ pre{white-space:pre-wrap;font:inherit;background:var(--bg);padding:16px;border-r
 </style></head><body>
 <header class="band"><h1 id="head">Scholarship tracker</h1><p id="sub">Loading…</p><dl id="nums" hidden></dl></header>
 <main hidden>
+<section class="band" id="confirmed" hidden><h2>Submitted applications</h2><div id="receipts"></div></section>
 <section class="band" id="act"><h2>Waiting on you</h2><div id="todo"></div></section>
 <section class="band"><h2>All scholarships</h2>
 <div class="tools"><input id="q" type="search" placeholder="Search by name or sponsor" aria-label="Search"><select id="f" aria-label="Filter by status"></select></div><div id="list"></div></section>
@@ -39,8 +40,8 @@ const usd=n=>'$'+Number(n||0).toLocaleString('en-US');
 const link=u=>/^https:\/\//.test(u||'')?u:'';
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function card(r){const u=link(r.apply_url)||link(r.url);
- const facts=[L[r.status],r.sponsor,r.submitted_on&&'Sent '+day(r.submitted_on),!r.submitted_on&&r.opens&&new Date(r.opens+'T12:00:00')>new Date()&&'Opens '+day(r.opens,1),r.next_action,r.skip_reason,r.conflict].filter(Boolean).map(esc).join(' · ');
- return `<article><time>${r.deadline?esc(day(r.deadline,1)):'No date yet'}</time><h3>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(r.name)}</a>`:esc(r.name)}</h3><span class="amt">${r.amount_usd?usd(r.amount_usd):'Varies'}</span><p>${facts}</p>${r.draft?`<details><summary>Open essay notes</summary>${r.essay_prompt?`<p>${esc(r.essay_prompt)}</p>`:''}<pre>${esc(r.draft)}</pre><button data-copy="${esc(r.id)}">Copy notes</button></details>`:''}</article>`}
+ const facts=[L[r.status],r.sponsor,r.submitted_on&&'Sent '+day(r.submitted_on),!r.submitted_on&&r.opens&&new Date(r.opens+'T12:00:00')>new Date()&&'Opens '+day(r.opens,1),r.confirmation&&"Confirmation — "+r.confirmation,r.next_action,r.skip_reason,r.conflict].filter(Boolean).map(esc).join(' · ');
+ return `<article><time>${r.deadline?esc(day(r.deadline,1)):'No date yet'}</time><h3>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(r.name)}</a>`:esc(r.name)}</h3><span class="amt">${r.amount_usd?usd(r.amount_usd):'Varies'}</span><p>${facts}</p>${r.draft?`<details><summary>Open essay notes</summary>${r.essay_prompt?`<p>${esc(r.essay_prompt)}</p>`:''}<pre>${esc(r.draft)}</pre><button data-copy="${esc(r.id)}">Copy notes</button></details>`:r.essay_prompt&&r.status!=='submitted'?`<details><summary>View prompt</summary><pre>${esc(r.essay_prompt)}</pre></details>`:''}</article>`}
 async function start(){
  const key=location.hash.slice(1);
  if(!key){$('sub').textContent='This link is incomplete. Open the full link you were sent, including everything after the #.';return}
@@ -55,9 +56,10 @@ async function start(){
  $('sub').textContent='Updated '+new Date(d.updated).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'});
  $('nums').innerHTML=[['Submitted',sent.length],['Waiting on you',todo.length],['Still open',open.length],['Won',usd(n('won').reduce((t,r)=>t+(r.award_usd||0),0))]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
  $('nums').hidden=false;document.querySelector('main').hidden=false;
+ $('confirmed').hidden=!sent.length;$('receipts').innerHTML=sent.map(card).join('');
  $('todo').innerHTML=todo.map(card).join('')||'<p>Nothing needs you right now.</p>';
  $('f').innerHTML='<option value="">Every status</option>'+Object.entries(L).filter(([k])=>n(k).length).map(([k,v])=>`<option value="${k}">${v} (${n(k).length})</option>`).join('');
- const draw=()=>{const q=$('q').value.toLowerCase(),f=$('f').value;$('list').innerHTML=R.filter(r=>(!f||r.status===f)&&(r.name+' '+r.sponsor).toLowerCase().includes(q)).map(r=>card({...r,draft:null})).join('')||'<p>No scholarships match.</p>'};
+ const draw=()=>{const q=$('q').value.toLowerCase(),f=$('f').value;$('list').innerHTML=R.filter(r=>(!f||r.status===f)&&(r.name+' '+r.sponsor).toLowerCase().includes(q)).map(card).join('')||'<p>No scholarships match.</p>'};
  $('q').oninput=draw;$('f').onchange=draw;draw();
  $('log').innerHTML=d.log.map(x=>`<article><time>${esc(day(x.date))}</time><p>${esc(x.summary)}</p></article>`).join('')||'<p>No runs yet.</p>';
  document.addEventListener('click',async e=>{const i=e.target.dataset?.copy;if(!i)return;try{await navigator.clipboard.writeText(R.find(r=>r.id===i).draft);e.target.textContent='Copied'}catch{e.target.textContent='Select the text to copy it'}});
