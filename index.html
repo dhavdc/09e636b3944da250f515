@@ -40,7 +40,7 @@ const link=u=>/^https:\/\//.test(u||'')?u:'';
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function card(r){const u=link(r.apply_url)||link(r.url);
  const facts=[L[r.status],r.sponsor,r.submitted_on&&'Sent '+day(r.submitted_on),!r.submitted_on&&r.opens&&new Date(r.opens+'T12:00:00')>new Date()&&'Opens '+day(r.opens,1),r.next_action,r.skip_reason,r.conflict].filter(Boolean).map(esc).join(' · ');
- return `<article><time>${r.deadline?esc(day(r.deadline,1)):'No date yet'}</time><h3>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(r.name)}</a>`:esc(r.name)}</h3><span class="amt">${r.amount_usd?usd(r.amount_usd):'Varies'}</span><p>${facts}</p>${r.draft?`<details><summary>Read the draft</summary>${r.essay_prompt?`<p>${esc(r.essay_prompt)}</p>`:''}<pre>${esc(r.draft)}</pre><button data-copy="${esc(r.id)}">Copy draft</button></details>`:''}</article>`}
+ return `<article><time>${r.deadline?esc(day(r.deadline,1)):'No date yet'}</time><h3>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(r.name)}</a>`:esc(r.name)}</h3><span class="amt">${r.amount_usd?usd(r.amount_usd):'Varies'}</span><p>${facts}</p>${r.draft?`<details><summary>Open essay notes</summary>${r.essay_prompt?`<p>${esc(r.essay_prompt)}</p>`:''}<pre>${esc(r.draft)}</pre><button data-copy="${esc(r.id)}">Copy notes</button></details>`:''}</article>`}
 async function start(){
  const key=location.hash.slice(1);
  if(!key){$('sub').textContent='This link is incomplete. Open the full link you were sent, including everything after the #.';return}
