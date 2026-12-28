@@ -15,7 +15,7 @@ p{margin:0}header p{color:#c5d8ee}
 dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin:32px auto 0}dt{color:#c5d8ee;font-size:15px}dd{margin:0;font-size:clamp(28px,4vw,42px);line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
 #act{background:var(--act)}
 article{border-top:1px solid var(--line);padding:16px 0;display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:4px 20px}
-article time{font-weight:600}article .amt{font-weight:600;text-align:right}article p{grid-column:2/-1;color:var(--soft);max-width:70ch;overflow-wrap:anywhere}
+article time{font-weight:600}article .amt{font-weight:600;text-align:right;max-width:17ch;overflow-wrap:anywhere}article p{grid-column:2/-1;color:var(--soft);max-width:70ch;overflow-wrap:anywhere}
 article details{grid-column:2/-1}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
 input,select,button{font:inherit;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:8px 12px}input{flex:1 1 220px}button{cursor:pointer}
@@ -34,14 +34,14 @@ pre{white-space:pre-wrap;font:inherit;background:var(--bg);padding:16px;border-r
 </main>
 <script>{
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const L={found:'Found',ready:'Ready to submit',needs_student:'Waiting on you',needs_info:'Missing a detail',submitted:'Submitted',won:'Won',not_selected:'Not selected',skipped:'Skipped',expired:'Deadline passed'};
+const L={registered:'Registered, unfinished',watch:'Watch for updates',milestone:'Aid reminder',upcoming:'Opens later',found:'Found',ready:'Ready to submit',needs_student:'Waiting on you',needs_info:'Missing a detail',submitted:'Submitted',won:'Won',not_selected:'Not selected',skipped:'Skipped',expired:'Deadline passed'};
 const day=(s,y)=>s?new Date(s+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',...(y&&{year:'numeric'})}):'';
 const usd=n=>'$'+Number(n||0).toLocaleString('en-US');
 const link=u=>/^https:\/\//.test(u||'')?u:'';
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function card(r){const u=link(r.apply_url)||link(r.url);
- const facts=[L[r.status],r.sponsor,r.submitted_on&&'Sent '+day(r.submitted_on),!r.submitted_on&&r.opens&&new Date(r.opens+'T12:00:00')>new Date()&&'Opens '+day(r.opens,1),r.confirmation&&"Confirmation — "+r.confirmation,r.next_action,r.skip_reason,r.conflict].filter(Boolean).map(esc).join(' · ');
- return `<article><time>${r.deadline?esc(day(r.deadline,1)):'No date yet'}</time><h3>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(r.name)}</a>`:esc(r.name)}</h3><span class="amt">${r.amount_usd?usd(r.amount_usd):'Varies'}</span><p>${facts}</p>${r.draft?`<details><summary>Open essay notes</summary>${r.essay_prompt?`<p>${esc(r.essay_prompt)}</p>`:''}<pre>${esc(r.draft)}</pre><button data-copy="${esc(r.id)}">Copy notes</button></details>`:r.essay_prompt&&r.status!=='submitted'?`<details><summary>View prompt</summary><pre>${esc(r.essay_prompt)}</pre></details>`:''}</article>`}
+ const facts=[L[r.status],r.sponsor,r.apply_by&&!r.submitted_on&&!['watch','skipped','expired','milestone'].includes(r.status)&&'Start by '+day(r.apply_by,1),r.submitted_on&&'Sent '+day(r.submitted_on),r.status==='upcoming'&&'Opens '+day(r.opens,1),r.confirmation&&"Confirmation — "+r.confirmation,r.next_action,r.skip_reason,r.conflict].filter(Boolean).map(esc).join(' · ');
+ return `<article><time>${r.deadline?esc(day(r.deadline,1)):'No date yet'}</time><h3>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(r.name)}</a>`:esc(r.name)}</h3><span class="amt">${esc(r.display_amount||(r.amount_usd?usd(r.amount_usd):'Varies'))}</span><p>${facts}</p>${r.draft?`<details><summary>Open essay notes</summary>${r.essay_prompt?`<p>${esc(r.essay_prompt)}</p>`:''}<pre>${esc(r.draft)}</pre><button data-copy="${esc(r.id)}">Copy notes</button></details>`:r.essay_prompt&&r.status!=='submitted'?`<details><summary>View prompt</summary><pre>${esc(r.essay_prompt)}</pre></details>`:''}</article>`}
 async function start(){
  const key=location.hash.slice(1);
  if(!key){$('sub').textContent='This link is incomplete. Open the full link you were sent, including everything after the #.';return}
@@ -51,10 +51,13 @@ async function start(){
   d=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(e.iv)},k,bytes(e.data))));
  }catch{$('sub').textContent='The tracker could not be opened. Check that the whole link was copied, then reload.';return}
  const R=d.items.sort((a,b)=>(a.deadline||'9999').localeCompare(b.deadline||'9999')),n=(...s)=>R.filter(r=>s.includes(r.status));
- const sent=n('submitted','won','not_selected'),open=n('found','ready','needs_student','needs_info'),todo=n('needs_student');
+ const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
+ for(const r of R)if(r.opens>today&&['needs_student','needs_info','found','ready'].includes(r.status))r.status='upcoming';
+ const sent=n('submitted','won','not_selected'),open=n('found','ready','needs_student','needs_info','registered'),todo=n('registered','needs_student').sort((a,b)=>Number(b.status==='registered')-Number(a.status==='registered')||(a.apply_by||'9999').localeCompare(b.apply_by||'9999'));
+
  $('head').textContent=sent.length?`${sent.length} application${sent.length>1?'s':''} sent`:`${open.length} scholarships lined up`;
  $('sub').textContent='Updated '+new Date(d.updated).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'});
- $('nums').innerHTML=[['Submitted',sent.length],['Waiting on you',todo.length],['Still open',open.length],['Won',usd(n('won').reduce((t,r)=>t+(r.award_usd||0),0))]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+ $('nums').innerHTML=[['Submitted',sent.length],['Waiting on you',todo.length],['Total tracked',R.length],['Won',usd(n('won').reduce((t,r)=>t+(r.award_usd||0),0))]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
  $('nums').hidden=false;document.querySelector('main').hidden=false;
  $('confirmed').hidden=!sent.length;$('receipts').innerHTML=sent.map(card).join('');
  $('todo').innerHTML=todo.map(card).join('')||'<p>Nothing needs you right now.</p>';
